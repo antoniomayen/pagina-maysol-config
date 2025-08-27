@@ -1,0 +1,137 @@
+name: maysol-nginx-proxy
+
+services:
+  # Nginx Reverse Proxy
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: maysol_nginx_proxy
+    restart: unless-stopped
+    ports:
+      - "8380:80"
+    volumes:
+      - ./nginx-reverse-proxy.conf:/etc/nginx/nginx.conf:ro
+      - nginx_logs:/var/log/nginx
+    networks:
+      - maysol_page_network
+    depends_on:
+      - astro-frontend
+      - strapi-backend
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Astro Frontend (servicio interno)
+  astro-frontend:
+    build: 
+      context: ./front-maysol-astro
+      dockerfile: ./Dockerfile.dev
+    container_name: front_maysol_astro_dev
+    restart: "no"
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3006
+      # URLs internas para comunicación entre contenedores
+      STRAPI_URL: http://maysol_strapi_dev:1337
+      # URL pública que usará el navegador (RELATIVA AL PROXY)
+      PUBLIC_STRAPI_URL: /api
+      CHOKIDAR_USEPOLLING: true
+      WATCHPACK_POLLING: true
+    volumes:
+      # Source code for hot reload
+      - ./front-maysol-astro/src:/app/src:cached
+      - ./front-maysol-astro/public:/app/public:cached
+      # Config files for hot reload
+      - ./front-maysol-astro/astro.config.mjs:/app/astro.config.mjs:cached
+      - ./front-maysol-astro/tailwind.config.mjs:/app/tailwind.config.mjs:cached
+      # Persistent volumes (NOT mounted from host)
+      - astro_node_modules_dev:/app/node_modules
+      - /app/dist
+      - /app/.astro
+      - /app/node_modules/.cache
+    networks:
+      - maysol_page_network
+
+  # Strapi Backend (servicio interno)
+  strapi-backend:
+    build: 
+      context: ./back-maysol-page
+      dockerfile: ./Dockerfile.dev
+      target: development
+    container_name: maysol_strapi_dev
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 1337
+      # Secrets
+      APP_KEYS: "+2dvWluMoGpQcOmYbnfj2w==,1XUesfI18iuSkb6A+hhx8w==,z5rTyIrjiLxqX7M6KsUPPw==,XLfgDtZ+N34+jDyhmQ4YGw=="
+      API_TOKEN_SALT: "LjOVnio/hM+B/gPcityc/w=="
+      ADMIN_JWT_SECRET: "H6S6oQS0SiEw7bMLBFGd6Q=="
+      TRANSFER_TOKEN_SALT: "G1l1Iwqcp6X8BQydCujjoA=="
+      ENCRYPTION_KEY: "Bd2AObUkP8RDLk7AWQY2cQ=="
+      JWT_SECRET: "maysol_jwt_secret_2024_granjas_secure"
+      # Database
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: maysol_postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: strapi_maysol
+      DATABASE_USERNAME: strapi
+      DATABASE_PASSWORD: strapi123
+      DATABASE_SSL: false
+      # Development settings
+      NODE_ENV: development
+      STRAPI_TELEMETRY_DISABLED: true
+      STRAPI_LOG_LEVEL: debug
+      
+      # ⚠️ SOLUCIÓN FINAL: URLs que ve el NAVEGADOR
+      # El navegador SIEMPRE debe usar URLs accesibles desde fuera de Docker
+      
+      # URL pública para el admin panel (lo que ve el navegador)
+      STRAPI_ADMIN_CLIENT_URL: /admin
+      
+      # URL pública base (nginx proxy)
+      PUBLIC_URL: http://localhost:8380
+      
+      # Path del admin
+      ADMIN_PATH: /admin
+      
+      # ⚠️ IMPORTANTE: NO configurar STRAPI_ADMIN_BACKEND_URL
+      # Dejar que Strapi use su configuración interna por defecto
+      
+    volumes:
+      - ./back-maysol-page/src:/opt/app/src
+      - ./back-maysol-page/config:/opt/app/config
+      - ./back-maysol-page/public:/opt/app/public
+      - ./back-maysol-page/package.json:/opt/app/package.json
+      - ./back-maysol-page/package-lock.json:/opt/app/package-lock.json
+      - strapi_node_modules:/opt/app/node_modules
+      - strapi_tmp:/opt/app/.tmp
+      - strapi_cache:/opt/app/.cache
+      - strapi_uploads_dev:/opt/app/public/uploads
+    networks:
+      - maysol_page_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1337/admin/init"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  astro_node_modules_dev:
+  strapi_node_modules:
+  strapi_tmp:
+  strapi_cache:
+  strapi_uploads_dev:
+  nginx_logs:
+  postgres_data:
+    external: true
+    name: db-maysol-page_postgres_data
+
+networks:
+  maysol_page_network:
+    external: true
+    name: maysol_page_network

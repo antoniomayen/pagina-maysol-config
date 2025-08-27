@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm create:*)",
+      "Bash(npm install)",
+      "Bash(npm install:*)",
+      "Bash(cd:*)",
+      "Bash(docker-compose:*)",
+      "Bash(docker compose:*)",
+      "Bash(mkdir:*)",
+      "Bash(docker logs:*)",
+      "Read(//Users/granjasmaysol/AMAYEN 2024/webapps 2025/pagina maysol bk files 20250730/next app files/front-maysol-next/**)",
+      "Read(//Users/granjasmaysol/AMAYEN 2024/webapps 2025/pagina maysol bk files 20250730/next app files/front-maysol-next/**)",
+      "Bash(git init:*)",
+      "Bash(git remote add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
